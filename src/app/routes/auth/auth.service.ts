@@ -29,13 +29,17 @@ const checkUserUniqueness = async (email: string, username: string) => {
     throw new HttpException(422, {
       errors: {
         ...(existingUserByEmail ? { email: ['has already been taken'] } : {}),
-        ...(existingUserByUsername ? { username: ['has already been taken'] } : {}),
+        ...(existingUserByUsername
+          ? { username: ['has already been taken'] }
+          : {}),
       },
     });
   }
 };
 
-export const createUser = async (input: RegisterInput): Promise<RegisteredUser> => {
+export const createUser = async (
+  input: RegisterInput,
+): Promise<RegisteredUser> => {
   const email = input.email?.trim();
   const username = input.username?.trim();
   const password = input.password?.trim();
@@ -52,7 +56,11 @@ export const createUser = async (input: RegisterInput): Promise<RegisteredUser> 
   if (!password) {
     throw new HttpException(422, { errors: { password: ["can't be blank"] } });
   }
-
+  if (!/^[^\s@]+@[^\s@]+$/.test(email)) {
+    throw new HttpException(422, {
+      errors: { email: ['is invalid'] },
+    });
+  }
   await checkUserUniqueness(email, username);
 
   const hashedPassword = await bcrypt.hash(password, 10);
@@ -149,7 +157,35 @@ export const getCurrentUser = async (id: number) => {
 };
 
 export const updateUser = async (userPayload: any, id: number) => {
-  const { email, username, password, image, bio } = userPayload;
+  const email = userPayload.email?.trim();
+  const username = userPayload.username?.trim();
+  const password = userPayload.password?.trim();
+  const { image, bio } = userPayload;
+
+  if (userPayload.email !== undefined && !email) {
+    throw new HttpException(422, {
+      errors: { email: ["can't be blank"] },
+    });
+  }
+
+  if (userPayload.username !== undefined && !username) {
+    throw new HttpException(422, {
+      errors: { username: ["can't be blank"] },
+    });
+  }
+
+  if (userPayload.password !== undefined && !password) {
+    throw new HttpException(422, {
+      errors: { password: ["can't be blank"] },
+    });
+  }
+
+  if (email && !/^[^\s@]+@[^\s@]+$/.test(email)) {
+    throw new HttpException(422, {
+      errors: { email: ['is invalid'] },
+    });
+  }
+
   let hashedPassword;
 
   if (password) {
